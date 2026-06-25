@@ -1,4 +1,3 @@
-using Api;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -15,8 +14,7 @@ namespace Api.Tests;
 /// </summary>
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
+    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:17-alpine")
         .Build();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

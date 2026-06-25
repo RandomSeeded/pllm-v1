@@ -5,7 +5,7 @@ import { Sidebar } from './components/Sidebar'
 import { SchemaEditor } from './components/SchemaEditor'
 
 export default function App() {
-  const { data: domains } = useQuery({ queryKey: ['domains'], queryFn: getDomains })
+  const { data: domains, isError, error } = useQuery({ queryKey: ['domains'], queryFn: getDomains })
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const currentId = selectedId ?? domains?.[0]?.id ?? null
@@ -15,7 +15,9 @@ export default function App() {
     <div className="flex h-screen bg-gray-50 text-gray-900">
       <Sidebar domains={domains ?? []} currentId={currentId} onSelect={setSelectedId} />
       <main className="flex-1 overflow-auto">
-        {currentId != null ? (
+        {isError ? (
+          <div className="p-10 text-red-600">Couldn't load domains: {error?.message}</div>
+        ) : currentId != null ? (
           <SchemaEditor key={currentId} domainId={currentId} domainName={currentName} />
         ) : (
           <div className="p-10 text-gray-500">Loading…</div>

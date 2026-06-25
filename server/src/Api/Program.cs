@@ -1,5 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using Api;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 

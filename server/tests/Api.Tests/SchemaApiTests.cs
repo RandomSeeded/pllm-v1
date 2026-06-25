@@ -141,9 +141,24 @@ public class SchemaApiTests : IClassFixture<ApiFactory>, IAsyncLifetime
             "/api/domains/999999/schema/fields", new { name = "x", type = "text" });
         Assert.Equal(HttpStatusCode.NotFound, postUnknownDomain.StatusCode);
 
+        var getUnknownDomain = await _client.GetAsync("/api/domains/999999/schema");
+        Assert.Equal(HttpStatusCode.NotFound, getUnknownDomain.StatusCode);
+
         var deleteUnknownField = await _client.DeleteAsync(
             $"/api/domains/{domainId}/schema/fields/999999");
         Assert.Equal(HttpStatusCode.NotFound, deleteUnknownField.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_overlong_field_name_is_rejected()
+    {
+        var domainId = await _factory.MoviesDomainIdAsync();
+
+        var res = await _client.PostAsJsonAsync(
+            $"/api/domains/{domainId}/schema/fields",
+            new { name = new string('x', 61), type = "text" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
 
     private record DomainDto(int Id, string Name);

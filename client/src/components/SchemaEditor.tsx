@@ -10,7 +10,7 @@ interface Props {
 
 export function SchemaEditor({ domainId, domainName }: Props) {
   const qc = useQueryClient()
-  const { data: schema, isLoading } = useQuery({
+  const { data: schema, isLoading, isError, error: schemaError } = useQuery({
     queryKey: ['schema', domainId],
     queryFn: () => getSchema(domainId),
   })
@@ -36,6 +36,10 @@ export function SchemaEditor({ domainId, domainName }: Props) {
     onSuccess: () => {
       setPendingDelete(null)
       qc.invalidateQueries({ queryKey: ['schema', domainId] })
+    },
+    onError: (e: Error) => {
+      setError(e.message)
+      setPendingDelete(null)
     },
   })
 
@@ -68,7 +72,15 @@ export function SchemaEditor({ domainId, domainName }: Props) {
               </tr>
             )}
 
-            {!isLoading && fields.length === 0 && (
+            {isError && (
+              <tr>
+                <td colSpan={4} className="px-4 py-6 text-center text-red-600">
+                  Couldn't load the schema: {schemaError?.message}
+                </td>
+              </tr>
+            )}
+
+            {!isLoading && !isError && fields.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-4 py-6 text-center text-gray-400">
                   No fields yet — add your first one below.

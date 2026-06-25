@@ -14,6 +14,9 @@ public static class SchemaEndpoints
 
         app.MapGet("/api/domains/{domainId:int}/schema", async (int domainId, AppDbContext db) =>
         {
+            if (!await DomainExistsAsync(db, domainId))
+                return Results.NotFound();
+
             var fields = await db.Fields
                 .Where(f => f.DomainId == domainId)
                 .OrderBy(f => f.Position)
@@ -23,18 +26,22 @@ public static class SchemaEndpoints
         });
 
         app.MapPost("/api/domains/{domainId:int}/schema/fields",
-            async (int domainId, CreateFieldRequest req, AppDbContext db) =>
+            async (int domainId, CreateFieldRequest? req, AppDbContext db) =>
         {
-            if (!await db.Domains.AnyAsync(d => d.Id == domainId))
+            if (!await DomainExistsAsync(db, domainId))
                 return Results.NotFound();
 
-            var name = (req.Name ?? "").Trim();
+            var name = (req?.Name ?? "").Trim();
+            var type = req?.Type;
 
             if (string.IsNullOrWhiteSpace(name))
                 return Problem("Invalid field name", "Field name can't be empty.");
 
-            if (!FieldTypes.IsValid(req.Type))
-                return Problem("Invalid field type", $"\"{req.Type}\" is not a supported field type.");
+            if (name.Length > 60)
+                return Problem("Invalid field name", "Field name must be 60 characters or fewer.");
+
+            if (!FieldTypes.IsValid(type))
+                return Problem("Invalid field type", $"\"{type}\" is not a supported field type.");
 
             var duplicate = await db.Fields
                 .AnyAsync(f => f.DomainId == domainId && f.Name.ToLower() == name.ToLower());
@@ -50,7 +57,7 @@ public static class SchemaEndpoints
             {
                 DomainId = domainId,
                 Name = name,
-                Type = req.Type!,
+                Type = type!,
                 Position = nextPosition,
                 CreatedAt = DateTime.UtcNow,
             };
@@ -73,6 +80,9 @@ public static class SchemaEndpoints
             return Results.NoContent();
         });
     }
+
+    private static Task<bool> DomainExistsAsync(AppDbContext db, int domainId) =>
+        db.Domains.AnyAsync(d => d.Id == domainId);
 
     private static IResult Problem(string title, string detail) =>
         Results.Problem(title: title, detail: detail, statusCode: StatusCodes.Status400BadRequest);

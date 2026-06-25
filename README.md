@@ -40,6 +40,17 @@ dotnet test server/tests/Api.Tests
 API integration tests run against a real Postgres spun up via Testcontainers, so **Docker must
 be running**.
 
+## Lint & format
+
+```bash
+# Client (oxlint)
+npm --prefix client run lint
+
+# Server (dotnet format, driven by .editorconfig)
+dotnet format server/Server.sln                       # apply fixes
+dotnet format server/Server.sln --verify-no-changes   # CI gate (non-zero if unformatted)
+```
+
 ## API contract
 
 | Method | Route | Purpose |
