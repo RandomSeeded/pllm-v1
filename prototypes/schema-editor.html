@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE · Schema Editor</title>
+<!--
+  ============================================================
+  THROWAWAY PROTOTYPE — not production code. Delete when done.
+  Question: what should the schema-editor screen look like & feel like?
+  4 variants, switch via the bottom bar or ?variant=1..4
+  No build, no deps, no persistence. State is in-memory only.
+  ============================================================
+-->
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --ink: #1c2024;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --ok: #059669;
+    --radius: 10px;
+    --sidebar-w: 232px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink); background: var(--bg);
+  }
+  .app { display: flex; min-height: 100vh; padding-bottom: 96px; }
+
+  /* ---------- sidebar ---------- */
+  .sidebar {
+    width: var(--sidebar-w); flex: none; background: #fff; border-right: 1px solid var(--line);
+    padding: 18px 14px; position: sticky; top: 0; align-self: flex-start; height: 100vh;
+  }
+  .brand { font-weight: 700; font-size: 15px; letter-spacing: -.01em; padding: 4px 8px 16px; }
+  .brand small { display:block; font-weight: 500; color: var(--muted); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+  .nav-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 8px; }
+  .dom { display:flex; align-items:center; gap:8px; padding: 8px 10px; border-radius: 8px; cursor: default; color: var(--ink); }
+  .dom .dot { width: 18px; height: 18px; border-radius: 5px; background: var(--accent-soft); display:grid; place-items:center; font-size: 11px; }
+  .dom.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .dom.disabled { color: #b4b8bf; }
+  .dom.disabled .dot { background: #f1f2f4; }
+  .dom.add { color: #b4b8bf; border: 1px dashed var(--line); margin-top: 6px; justify-content:center; }
+
+  /* ---------- main ---------- */
+  .main { flex: 1; padding: 32px 40px; max-width: 980px; }
+  .page-head { display:flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+  .page-head h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; }
+  .page-head .sub { color: var(--muted); margin: 2px 0 22px; }
+  .variant-tag { font-size: 11px; color: var(--accent); background: var(--accent-soft); padding: 3px 8px; border-radius: 999px; font-weight: 600; }
+
+  button { font: inherit; cursor: pointer; }
+  .btn { border: 1px solid var(--line); background: #fff; padding: 8px 14px; border-radius: 8px; font-weight: 600; color: var(--ink); }
+  .btn:hover { border-color: #cdd1d6; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #4338ca; }
+  .btn.ghost { border-color: transparent; color: var(--muted); }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn.danger { color: var(--danger); border-color: #f0c8c8; background: var(--danger-soft); }
+  .icon-btn { border: none; background: transparent; color: var(--muted); padding: 4px 6px; border-radius: 6px; font-size: 15px; }
+  .icon-btn:hover { background: #f1f2f4; color: var(--ink); }
+  .icon-btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
+
+  input[type=text], select {
+    font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background:#fff; color: var(--ink);
+  }
+  input[type=text]:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .err { color: var(--danger); font-size: 12px; margin-top: 6px; }
+
+  .type-pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #f1f2f4; color: #555b63; white-space: nowrap; }
+
+  /* ---------- empty states ---------- */
+  .empty { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 48px 24px; text-align: center; color: var(--muted); }
+  .empty .big { font-size: 34px; }
+  .empty h3 { color: var(--ink); margin: 12px 0 4px; }
+
+  /* ---------- v1 table ---------- */
+  table.grid { width: 100%; border-collapse: collapse; background:#fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  table.grid th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fbfbfc; }
+  table.grid td { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  table.grid tr:last-child td { border-bottom: none; }
+  table.grid .ord { color: var(--muted); width: 40px; }
+  .addrow td { background: #fbfbfc; }
+  .addrow form { display:flex; gap: 8px; align-items: center; }
+  .addrow input[type=text] { flex: 1; }
+
+  /* ---------- v2 cards ---------- */
+  .card { display:flex; align-items:center; justify-content: space-between; background:#fff; border:1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; }
+  .card .name { font-weight: 600; }
+  .card .meta { display:flex; gap: 10px; align-items:center; }
+
+  /* modal */
+  .scrim { position: fixed; inset: 0; background: rgba(20,22,26,.45); display:grid; place-items:center; z-index: 50; }
+  .modal { background:#fff; border-radius: 14px; width: 460px; max-width: calc(100vw - 32px); padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.25); }
+  .modal h3 { margin: 0 0 16px; }
+  .field-label { font-size: 12px; font-weight: 600; color: var(--muted); margin: 4px 0; }
+  .tiles { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 4px; }
+  .tile { text-align:left; border:1px solid var(--line); border-radius: 10px; padding: 10px 12px; background:#fff; }
+  .tile.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .tile .t-name { font-weight: 600; }
+  .tile .t-hint { font-size: 11px; color: var(--muted); }
+  .tile .t-ex { font-size: 11px; color: #9aa0a8; margin-top: 2px; font-style: italic; }
+  .modal-actions { display:flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+  /* ---------- v3 two-pane ---------- */
+  .twopane { display:grid; grid-template-columns: 230px 1fr; gap: 22px; }
+  .palette { border:1px solid var(--line); border-radius: var(--radius); padding: 12px; background:#fff; height: fit-content; }
+  .palette .ph { font-size: 11px; text-transform: uppercase; letter-spacing:.05em; color: var(--muted); margin: 2px 4px 10px; }
+  .chip { display:flex; flex-direction: column; gap:1px; width:100%; text-align:left; border:1px solid var(--line); border-radius: 9px; padding: 9px 11px; margin-bottom: 7px; background:#fff; }
+  .chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .chip .c-name { font-weight: 600; }
+  .chip .c-hint { font-size: 11px; color: var(--muted); }
+  .preview { border:1px solid var(--line); border-radius: var(--radius); background:#fff; padding: 18px; }
+  .preview-row { display:flex; align-items:center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .preview-row:last-child { border-bottom: none; }
+  .name-form { display:flex; gap:8px; align-items:center; padding: 10px; background: var(--accent-soft); border-radius: 8px; margin-bottom: 14px; }
+  .name-form input { flex:1; }
+
+  /* ---------- v4 stacked ---------- */
+  .stack .srow { display:flex; align-items:center; justify-content: space-between; padding: 12px 6px; border-bottom: 1px solid var(--line); }
+  .stack .srow:hover { background: #fbfbfc; }
+  .stack .srow .x { opacity: 0; }
+  .stack .srow:hover .x { opacity: 1; }
+  .add-inline { padding: 12px 6px; }
+  .add-inline .trigger { color: var(--muted); border: none; background: transparent; padding: 4px; }
+  .add-inline form { display:flex; gap:8px; align-items:center; }
+  .add-inline input[type=text] { flex:1; }
+
+  /* undo toast */
+  .toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--ink); color:#fff; padding: 10px 14px; border-radius: 10px; display:flex; gap: 14px; align-items:center; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .toast button { background: transparent; border: none; color: #c7d2fe; font-weight: 700; }
+
+  /* ---------- bottom bar ---------- */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.9); backdrop-filter: blur(8px); border-top: 1px solid var(--line); padding: 10px 16px; z-index: 40; }
+  .bar-inner { display:flex; gap: 8px; align-items: stretch; max-width: 1200px; margin: 0 auto; }
+  .vbtn { flex:1; text-align:left; border:1px solid var(--line); border-radius: 10px; padding: 8px 12px; background:#fff; }
+  .vbtn.active { border-color: var(--accent); background: var(--accent-soft); }
+  .vbtn .vn { font-weight: 700; font-size: 12px; }
+  .vbtn .vd { font-size: 11px; color: var(--muted); }
+  .bar .jsonbtn { flex: none; align-self: center; }
+  .jsonpanel { max-width: 1200px; margin: 0 auto 8px; background: #0f1115; color: #d6e2ff; border-radius: 10px; padding: 12px 14px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+//// ---------- model ----------
+const FIELD_TYPES = [
+  { value: "text",       label: "Text",        hint: "Short single line",   example: "Christopher Nolan" },
+  { value: "long_text",  label: "Long text",   hint: "Multi-line paragraph",example: "A thief who enters dreams…" },
+  { value: "integer",    label: "Whole number",hint: "No decimals",         example: "1999" },
+  { value: "decimal",    label: "Decimal",     hint: "Allows decimals",     example: "8.6" },
+  { value: "list<text>", label: "Tags",        hint: "List of text values", example: "sci-fi, thriller" },
+];
+const typeMeta = v => FIELD_TYPES.find(t => t.value === v) || FIELD_TYPES[0];
+
+const state = {
+  domains: [{ id: "movies", name: "Movies" }],
+  currentDomainId: "movies",
+  fields: [],            // { id, name, type }  — order = position
+  nextId: 1,
+};
+
+// transient UI state (not part of the data model)
+const ui = {
+  variant: 1,
+  // shared add buffers (preserved across re-render on validation error)
+  addName: "", addType: "text", addErr: "",
+  // v2 modal
+  modalOpen: false,
+  // v3 palette
+  v3Type: null,
+  // v4 inline add
+  inlineOpen: false,
+  // delete confirm (v1, v2)
+  confirmId: null,
+  // undo (v4)
+  undo: null, undoTimer: null,
+};
+
+//// ---------- operations ----------
+function validate(name) {
+  const n = (name || "").trim();
+  if (!n) return "Field name can't be empty.";
+  if (n.length > 60) return "Keep field names under 60 characters.";
+  if (state.fields.some(f => f.name.toLowerCase() === n.toLowerCase()))
+    return `A field named "${n}" already exists in this schema.`;
+  return null;
+}
+function addField(name, type) {
+  const err = validate(name);
+  if (err) { ui.addErr = err; ui.addName = name; ui.addType = type; return false; }
+  state.fields.push({ id: state.nextId++, name: name.trim(), type });
+  ui.addName = ""; ui.addType = "text"; ui.addErr = "";
+  return true;
+}
+function deleteField(id) { state.fields = state.fields.filter(f => f.id !== id); }
+function deleteWithUndo(id) {
+  const idx = state.fields.findIndex(f => f.id === id);
+  if (idx < 0) return;
+  const removed = state.fields[idx];
+  state.fields.splice(idx, 1);
+  ui.undo = { field: removed, idx };
+  clearTimeout(ui.undoTimer);
+  ui.undoTimer = setTimeout(() => { ui.undo = null; render(); }, 5000);
+}
+function undoDelete() {
+  if (!ui.undo) return;
+  state.fields.splice(Math.min(ui.undo.idx, state.fields.length), 0, ui.undo.field);
+  ui.undo = null; clearTimeout(ui.undoTimer);
+}
+
+//// ---------- helpers ----------
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+function typeOptions(selected) {
+  return FIELD_TYPES.map(t => `<option value="${t.value}" ${t.value===selected?"selected":""}>${t.label} — ${t.hint}</option>`).join("");
+}
+function pill(type) { return `<span class="type-pill">${esc(typeMeta(type).label)}</span>`; }
+
+//// ---------- shared chrome ----------
+function sidebar() {
+  return `
+  <aside class="sidebar">
+    <div class="brand">Personalization Engine <small>Prototype</small></div>
+    <div class="nav-label">Domain</div>
+    <div class="dom active"><span class="dot">🎬</span> Movies</div>
+    <div class="dom disabled"><span class="dot">💼</span> Jobs <span style="margin-left:auto;font-size:11px">soon</span></div>
+    <div class="dom add">+ New domain</div>
+  </aside>`;
+}
+
+const VARIANTS = [
+  { n:1, name:"Spreadsheet", desc:"Dense table · inline add-row · confirm-to-delete" },
+  { n:2, name:"Guided cards", desc:"Cards · modal add w/ type tiles · confirm modal" },
+  { n:3, name:"Form builder", desc:"Type palette → live schema · type-first add" },
+  { n:4, name:"Minimal stacked", desc:"Notion-like · inline add · delete w/ undo" },
+];
+
+function bottomBar() {
+  const btns = VARIANTS.map(v => `
+    <button class="vbtn ${ui.variant===v.n?"active":""}" data-action="switch" data-v="${v.n}">
+      <div class="vn">${v.n}. ${v.name}</div><div class="vd">${v.desc}</div>
+    </button>`).join("");
+  const json = JSON.stringify({
+    domainId: state.currentDomainId,
+    fields: state.fields.map((f,i)=>({ id:f.id, name:f.name, type:f.type, position:i+1 }))
+  }, null, 2);
+  return `
+    ${ui.showJson ? `<div class="jsonpanel">GET /api/domains/movies/schema →\n${esc(json)}</div>`:""}
+    <div class="bar"><div class="bar-inner">
+      ${btns}
+      <button class="btn sm jsonbtn" data-action="togglejson">${ui.showJson?"Hide":"Show"} JSON</button>
+    </div></div>`;
+}
+
+//// ---------- VARIANT 1: spreadsheet ----------
+function v1() {
+  const rows = state.fields.map((f,i)=>`
+    <tr>
+      <td class="ord">${i+1}</td>
+      <td><strong>${esc(f.name)}</strong></td>
+      <td>${pill(f.type)}</td>
+      <td style="text-align:right">
+        ${ui.confirmId===f.id
+          ? `<span style="color:var(--muted);font-size:12px">Delete?</span>
+             <button class="btn sm danger" data-action="confirmdel" data-id="${f.id}">Yes</button>
+             <button class="btn sm ghost" data-action="canceldel">No</button>`
+          : `<button class="icon-btn danger" data-action="reqdel" data-id="${f.id}" title="Delete">🗑</button>`}
+      </td>
+    </tr>`).join("");
+  const hint = state.fields.length===0
+    ? `<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:22px">No fields yet — add your first one below.</td></tr>` : "";
+  return `
+    ${head("Spreadsheet")}
+    <table class="grid">
+      <thead><tr><th class="ord">#</th><th>Field name</th><th>Type</th><th></th></tr></thead>
+      <tbody>
+        ${rows}${hint}
+        <tr class="addrow"><td></td><td colspan="3">
+          <form data-action="add">
+            <input type="text" name="name" placeholder="e.g. director" value="${esc(ui.addName)}" autofocus />
+            <select name="type">${typeOptions(ui.addType)}</select>
+            <button class="btn primary" type="submit">Add field</button>
+          </form>
+          ${ui.addErr?`<div class="err">${esc(ui.addErr)}</div>`:""}
+        </td></tr>
+      </tbody>
+    </table>`;
+}
+
+//// ---------- VARIANT 2: guided cards + modal ----------
+function v2() {
+  const body = state.fields.length===0
+    ? `<div class="empty"><div class="big">🎬</div><h3>Your Movies schema is empty</h3>
+         <p>Add fields like director, genre, or year to describe a movie.</p>
+         <button class="btn primary" data-action="openmodal">Add your first field</button></div>`
+    : state.fields.map(f=>`
+        <div class="card">
+          <span class="name">${esc(f.name)}</span>
+          <span class="meta">${pill(f.type)}
+            <button class="icon-btn danger" data-action="reqdel" data-id="${f.id}" title="Delete">🗑</button></span>
+        </div>`).join("");
+  const addBtn = state.fields.length>0 ? `<button class="btn primary" data-action="openmodal">+ Add field</button>` : "";
+  const modal = ui.modalOpen ? modalAddField() : "";
+  const confirm = ui.confirmId!=null ? confirmModal() : "";
+  return `${head("Guided cards", addBtn)}${body}${modal}${confirm}`;
+}
+function modalAddField() {
+  const tiles = FIELD_TYPES.map(t=>`
+    <button type="button" class="tile ${ui.addType===t.value?"sel":""}" data-action="picktype" data-type="${t.value}">
+      <div class="t-name">${t.label}</div><div class="t-hint">${t.hint}</div><div class="t-ex">e.g. ${t.example}</div>
+    </button>`).join("");
+  return `
+  <div class="scrim" data-action="scrim">
+   <div class="modal">
+    <h3>Add field</h3>
+    <form data-action="savemodal">
+      <div class="field-label">FIELD NAME</div>
+      <input type="text" name="name" placeholder="e.g. director" value="${esc(ui.addName)}" style="width:100%" autofocus />
+      <div class="field-label" style="margin-top:14px">TYPE</div>
+      <div class="tiles">${tiles}</div>
+      ${ui.addErr?`<div class="err">${esc(ui.addErr)}</div>`:""}
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" data-action="closemodal">Cancel</button>
+        <button type="submit" class="btn primary">Add field</button>
+      </div>
+    </form>
+   </div>
+  </div>`;
+}
+function confirmModal() {
+  const f = state.fields.find(x=>x.id===ui.confirmId);
+  if (!f) return "";
+  return `
+  <div class="scrim" data-action="scrim">
+   <div class="modal" style="width:400px">
+    <h3>Delete field?</h3>
+    <p style="color:var(--muted)">Remove <strong>${esc(f.name)}</strong> from the Movies schema. This can't be undone.</p>
+    <div class="modal-actions">
+      <button class="btn ghost" data-action="canceldel">Cancel</button>
+      <button class="btn danger" data-action="confirmdel" data-id="${f.id}">Delete</button>
+    </div>
+   </div>
+  </div>`;
+}
+
+//// ---------- VARIANT 3: two-pane form builder ----------
+function v3() {
+  const palette = FIELD_TYPES.map(t=>`
+    <button class="chip" data-action="palette" data-type="${t.value}">
+      <span class="c-name">${t.label}</span><span class="c-hint">${t.hint}</span>
+    </button>`).join("");
+  const nameForm = ui.v3Type ? `
+    <form class="name-form" data-action="add">
+      <input type="hidden" name="type" value="${ui.v3Type}" />
+      <span class="type-pill">${typeMeta(ui.v3Type).label}</span>
+      <input type="text" name="name" placeholder="Name this ${typeMeta(ui.v3Type).label.toLowerCase()} field…" value="${esc(ui.addName)}" autofocus />
+      <button class="btn primary" type="submit">Add</button>
+      <button class="btn ghost" type="button" data-action="cancelpalette">Cancel</button>
+    </form>${ui.addErr?`<div class="err" style="margin:-6px 0 12px">${esc(ui.addErr)}</div>`:""}` : "";
+  const preview = state.fields.length===0
+    ? `<div class="empty" style="padding:32px"><h3>Empty schema</h3><p>Click a field type on the left to start building.</p></div>`
+    : state.fields.map(f=>`
+        <div class="preview-row">
+          <div><div style="font-weight:600">${esc(f.name)}</div><div style="color:var(--muted);font-size:12px">${esc(typeMeta(f.type).hint)}</div></div>
+          <div style="display:flex;gap:8px;align-items:center">${pill(f.type)}
+            <button class="icon-btn danger" data-action="delnow" data-id="${f.id}">✕</button></div>
+        </div>`).join("");
+  return `
+    ${head("Form builder")}
+    <div class="twopane">
+      <div class="palette"><div class="ph">Add a field</div>${palette}</div>
+      <div>
+        ${nameForm}
+        <div class="preview"><div class="ph" style="font-size:11px;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Schema · ${state.fields.length} field(s)</div>${preview}</div>
+      </div>
+    </div>`;
+}
+
+//// ---------- VARIANT 4: minimal stacked ----------
+function v4() {
+  const rows = state.fields.map(f=>`
+    <div class="srow">
+      <div><strong>${esc(f.name)}</strong> &nbsp; ${pill(f.type)}</div>
+      <button class="icon-btn danger x" data-action="delnow" data-id="${f.id}" title="Delete">✕</button>
+    </div>`).join("");
+  const empty = state.fields.length===0 ? `<div style="color:var(--muted);padding:14px 6px">No fields yet.</div>`:"";
+  const adder = ui.inlineOpen ? `
+    <div class="add-inline">
+      <form data-action="add">
+        <input type="text" name="name" placeholder="Field name…" value="${esc(ui.addName)}" autofocus />
+        <select name="type">${typeOptions(ui.addType)}</select>
+        <button class="btn primary" type="submit">Add</button>
+        <button class="btn ghost" type="button" data-action="closeinline">Cancel</button>
+      </form>
+      ${ui.addErr?`<div class="err">${esc(ui.addErr)}</div>`:""}
+    </div>`
+    : `<div class="add-inline"><button class="trigger" data-action="openinline">+ Add a field</button></div>`;
+  return `${head("Minimal stacked")}<div class="stack">${rows}${empty}${adder}</div>`;
+}
+
+//// ---------- page head ----------
+function head(variantName, actions="") {
+  return `
+    <div class="page-head">
+      <div><h1>Movies schema</h1><div class="sub">Add and remove the fields that describe a movie.</div></div>
+      <div style="display:flex;gap:10px;align-items:center"><span class="variant-tag">${variantName}</span>${actions}</div>
+    </div>`;
+}
+
+//// ---------- render ----------
+function render() {
+  const main = { 1:v1, 2:v2, 3:v3, 4:v4 }[ui.variant]();
+  const toast = ui.undo ? `<div class="toast">Deleted “${esc(ui.undo.field.name)}” <button data-action="undo">Undo</button></div>` : "";
+  document.getElementById("root").innerHTML =
+    `<div class="app">${sidebar()}<main class="main">${main}</main></div>${toast}${bottomBar()}`;
+  const f = document.querySelector("[autofocus]"); if (f) f.focus();
+}
+
+//// ---------- events ----------
+function setVariant(n) {
+  ui.variant = n; ui.addErr=""; ui.addName=""; ui.modalOpen=false; ui.v3Type=null; ui.inlineOpen=false; ui.confirmId=null;
+  const u = new URL(location); u.searchParams.set("variant", n); history.replaceState({}, "", u);
+  render();
+}
+
+document.addEventListener("submit", e => {
+  const a = e.target.getAttribute("data-action");
+  if (a === "add" || a === "savemodal") {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const name = data.get("name");
+    const type = data.get("type") || ui.addType;
+    const ok = addField(name, type);
+    if (ok) { ui.modalOpen=false; ui.v3Type=null; ui.inlineOpen=false; }
+    render();
+  }
+});
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-action]"); if (!t) return;
+  const a = t.getAttribute("data-action");
+  const id = t.getAttribute("data-id");
+  switch (a) {
+    case "switch": setVariant(+t.getAttribute("data-v")); break;
+    case "togglejson": ui.showJson = !ui.showJson; render(); break;
+
+    // v2 modal
+    case "openmodal": ui.modalOpen=true; ui.addErr=""; ui.addName=""; ui.addType="text"; render(); break;
+    case "closemodal": ui.modalOpen=false; ui.addErr=""; render(); break;
+    case "scrim": if (e.target===t) { ui.modalOpen=false; ui.confirmId=null; ui.addErr=""; render(); } break;
+    case "picktype": {
+      // preserve typed name before re-render
+      const nm = document.querySelector('.modal input[name=name]'); if (nm) ui.addName = nm.value;
+      ui.addType = t.getAttribute("data-type"); render();
+      break;
+    }
+
+    // v3 palette
+    case "palette": ui.v3Type = t.getAttribute("data-type"); ui.addErr=""; ui.addName=""; render(); break;
+    case "cancelpalette": ui.v3Type=null; ui.addErr=""; render(); break;
+
+    // v4 inline
+    case "openinline": ui.inlineOpen=true; ui.addErr=""; ui.addName=""; ui.addType="text"; render(); break;
+    case "closeinline": ui.inlineOpen=false; ui.addErr=""; render(); break;
+
+    // deletes — confirm flavor (v1, v2)
+    case "reqdel": ui.confirmId = +id; render(); break;
+    case "canceldel": ui.confirmId = null; render(); break;
+    case "confirmdel": deleteField(+id); ui.confirmId=null; render(); break;
+
+    // deletes — instant + undo (v3, v4)
+    case "delnow": deleteWithUndo(+id); render(); break;
+    case "undo": undoDelete(); render(); break;
+  }
+});
+
+//// ---------- boot ----------
+ui.variant = Math.min(4, Math.max(1, +(new URL(location).searchParams.get("variant")) || 1));
+render();
+</script>
+</body>
+</html>
