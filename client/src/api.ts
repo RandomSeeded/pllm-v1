@@ -1,4 +1,4 @@
-import type { Domain, Field, Schema } from './types'
+import type { Domain, Field, Item, Schema } from './types'
 
 /** Turns a non-2xx response into an Error, preferring the ProblemDetails `detail`/`title`. */
 async function fail(res: Response): Promise<never> {
@@ -20,6 +20,12 @@ export async function getDomains(): Promise<Domain[]> {
 
 export async function getSchema(domainId: number): Promise<Schema> {
   const res = await fetch(`/api/domains/${domainId}/schema`)
+  if (!res.ok) return fail(res)
+  return res.json()
+}
+
+export async function getItems(domainId: number): Promise<Item[]> {
+  const res = await fetch(`/api/domains/${domainId}/items`)
   if (!res.ok) return fail(res)
   return res.json()
 }

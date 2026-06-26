@@ -28,11 +28,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
-    /// <summary>Clears all fields so each test starts from the seeded, empty Movies schema.</summary>
+    /// <summary>Clears fields, items and ratings so each test starts from the seeded, empty Movies domain.</summary>
     public async Task ResetAsync()
     {
         using var scope = Services.CreateScope();
         var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        ctx.Ratings.RemoveRange(ctx.Ratings);
+        ctx.Items.RemoveRange(ctx.Items);
         ctx.Fields.RemoveRange(ctx.Fields);
         await ctx.SaveChangesAsync();
     }
@@ -42,6 +44,40 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         using var scope = Services.CreateScope();
         var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return (await ctx.Domains.SingleAsync(d => d.Name == "Movies")).Id;
+    }
+
+    /// <summary>Adds a domain directly and returns its id (for multi-domain arrangement).</summary>
+    public async Task<int> AddDomainAsync(string name)
+    {
+        using var scope = Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var domain = new Domain { Name = name };
+        ctx.Domains.Add(domain);
+        await ctx.SaveChangesAsync();
+        return domain.Id;
+    }
+
+    /// <summary>Seeds an item (optionally with a rating) directly, for arranging items-endpoint tests.</summary>
+    public async Task AddItemWithRatingAsync(int domainId, string name, RatingValue? rating, DateTime ratedAt)
+    {
+        using var scope = Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var item = new Item { DomainId = domainId, Name = name, CreatedAt = ratedAt, UpdatedAt = ratedAt };
+        ctx.Items.Add(item);
+        await ctx.SaveChangesAsync();
+
+        if (rating is not null)
+        {
+            ctx.Ratings.Add(new Rating
+            {
+                DomainId = domainId,
+                ItemId = item.Id,
+                Value = rating.Value,
+                CreatedAt = ratedAt,
+                UpdatedAt = ratedAt,
+            });
+            await ctx.SaveChangesAsync();
+        }
     }
 
     async Task IAsyncLifetime.InitializeAsync() => await _db.StartAsync();

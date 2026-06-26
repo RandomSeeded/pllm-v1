@@ -22,6 +22,7 @@ using (var scope = app.Services.CreateScope())
 
 app.UseCors();
 app.MapSchemaEndpoints();
+app.MapItemsEndpoints();
 app.Run();
 
 // Exposed so the integration test project can boot the app via WebApplicationFactory<Program>.

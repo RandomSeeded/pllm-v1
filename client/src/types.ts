@@ -15,6 +15,20 @@ export interface Schema {
   fields: Field[]
 }
 
+export type RatingValue = 'dislike' | 'like' | 'love'
+
+export interface ItemRating {
+  value: RatingValue
+  ratedAt: string
+}
+
+export interface Item {
+  id: number
+  name: string
+  attributes: Record<string, unknown> | null
+  rating: ItemRating | null
+}
+
 export interface FieldTypeOption {
   value: string
   label: string
