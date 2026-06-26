@@ -1,7 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getItems, getSchema } from '../api'
-import { typeLabel } from '../types'
 import type { Field, Item, RatingValue } from '../types'
 
 interface Props {
@@ -86,12 +85,7 @@ function DetailCard({ fields, attributes }: { fields: Field[]; attributes: Recor
     <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
       {fields.map((field) => (
         <div key={field.id} className="flex flex-col gap-1">
-          <dt className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-gray-400">
-            {field.name}
-            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500">
-              {typeLabel(field.type)}
-            </span>
-          </dt>
+          <dt className="text-[11px] uppercase tracking-wide text-gray-400">{field.name}</dt>
           <dd>
             <FieldValue type={field.type} value={attributes?.[field.name]} />
           </dd>
