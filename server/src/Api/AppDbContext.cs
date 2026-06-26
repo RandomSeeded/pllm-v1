@@ -10,6 +10,7 @@ public class AppDbContext : DbContext
     public DbSet<Domain> Domains => Set<Domain>();
     public DbSet<Field> Fields => Set<Field>();
     public DbSet<Rating> Ratings => Set<Rating>();
+    public DbSet<Item> Items => Set<Item>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -51,8 +52,29 @@ public class AppDbContext : DbContext
                 .HasForeignKey(r => r.DomainId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // item_id now references items.id — ADR 0003's promised follow-up, added alongside the
+            // items table (a clean add: ratings is empty). Deleting an item removes its reaction.
+            e.HasOne<Item>()
+                .WithMany()
+                .HasForeignKey(r => r.ItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             // One current reaction per item (single-user v0); re-rating an item updates this row.
             e.HasIndex(r => new { r.DomainId, r.ItemId }).IsUnique();
+        });
+
+        mb.Entity<Item>(e =>
+        {
+            // Every item has a required, human-readable name — a label, not an identifier (not
+            // unique). The rest of its data lives in the flexible jsonb attributes column
+            // (ADR 0001), validated against the domain's fields on write. See ADR 0004.
+            e.Property(i => i.Name).IsRequired().HasMaxLength(300);
+            e.Property(i => i.Attributes).HasColumnType("jsonb");
+
+            e.HasOne(i => i.Domain)
+                .WithMany()
+                .HasForeignKey(i => i.DomainId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Map every table, column, key, index and foreign-key constraint to snake_case so the

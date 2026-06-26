@@ -2,16 +2,15 @@ namespace Api;
 
 /// <summary>
 /// A Netflix-style reaction to a single item within a domain: dislike, like, or love.
-/// Scoped to a <see cref="Domain"/>; the rated item is referenced by <see cref="ItemId"/>.
-/// Items are not modelled yet in v0 (the app only edits schemas), so <see cref="ItemId"/> is a
-/// bare reference with no foreign key — wire it to an Item entity once items exist.
+/// Scoped to a <see cref="Domain"/>; the rated item is referenced by <see cref="ItemId"/>,
+/// a foreign key to <see cref="Item"/> (added with the items table — see ADR 0003, ADR 0004).
 /// </summary>
 public class Rating
 {
     public int Id { get; set; }
     public int DomainId { get; set; }
 
-    /// <summary>The rated item within the domain. No Item table exists yet (see class remarks).</summary>
+    /// <summary>The rated item within the domain (foreign key to <see cref="Item"/>).</summary>
     public int ItemId { get; set; }
 
     public RatingValue Value { get; set; }
