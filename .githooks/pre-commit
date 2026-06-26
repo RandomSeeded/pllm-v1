@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#
+# Pre-commit gate: run the test/quality checks before allowing a commit.
+#   - client: oxlint + TypeScript typecheck
+#   - server: API integration tests (xUnit + Testcontainers — Docker must be running)
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+# Bypass for one commit:  git commit --no-verify
+#
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+echo "▶ client lint"
+npm --prefix client run lint --silent
+
+echo "▶ client typecheck"
+npm --prefix client run typecheck --silent
+
+echo "▶ api tests (Testcontainers — Docker required)"
+dotnet test server/tests/Api.Tests --nologo --verbosity quiet
+
+echo "✓ pre-commit checks passed"

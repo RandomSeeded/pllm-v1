@@ -51,6 +51,18 @@ dotnet format server/Server.sln                       # apply fixes
 dotnet format server/Server.sln --verify-no-changes   # CI gate (non-zero if unformatted)
 ```
 
+## Git hooks
+
+A pre-commit hook (`.githooks/pre-commit`) runs the client lint + typecheck and the API
+test suite before each commit. Enable it once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The API tests use Testcontainers, so **Docker must be running** when you commit. Bypass for a
+single commit with `git commit --no-verify`.
+
 ## API contract
 
 | Method | Route | Purpose |
@@ -59,5 +71,6 @@ dotnet format server/Server.sln --verify-no-changes   # CI gate (non-zero if unf
 | `GET` | `/api/domains/{id}/schema` | A domain's fields |
 | `POST` | `/api/domains/{id}/schema/fields` | Add a field `{ name, type }` |
 | `DELETE` | `/api/domains/{id}/schema/fields/{fieldId}` | Remove a field |
+| `GET` | `/api/domains/{id}/items` | A domain's items with their current rating |
 
 Supported field types: `text`, `long_text`, `integer`, `decimal`, `list_text`.
