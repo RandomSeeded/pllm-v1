@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getItems } from '../api'
-import type { Item, RatingValue } from '../types'
+import { getItems, getSchema } from '../api'
+import { typeLabel } from '../types'
+import type { Field, Item, RatingValue } from '../types'
 
 interface Props {
   domainId: number
@@ -53,13 +54,70 @@ function RatingChip({ value }: { value: RatingValue }) {
   )
 }
 
+// Renders one attribute value with a control shaped to the field's type.
+function FieldValue({ type, value }: { type: string; value: unknown }) {
+  const isEmpty =
+    value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)
+  if (isEmpty) return <span className="text-sm italic text-gray-300">Not set</span>
+
+  switch (type) {
+    case 'long_text':
+      return <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-700">{String(value)}</p>
+    case 'list_text':
+      return (
+        <div className="flex flex-wrap gap-1">
+          {(Array.isArray(value) ? value : [value]).map((tag, i) => (
+            <span key={i} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{String(tag)}</span>
+          ))}
+        </div>
+      )
+    case 'integer':
+    case 'decimal':
+      return <span className="font-mono text-sm text-gray-700">{String(value)}</span>
+    default:
+      return <span className="text-sm text-gray-700">{String(value)}</span>
+  }
+}
+
+// The expandable per-item detail: every schema field (alphabetical) with its value.
+function DetailCard({ fields, attributes }: { fields: Field[]; attributes: Record<string, unknown> | null }) {
+  if (fields.length === 0) return <p className="text-sm text-gray-400">This domain has no fields yet.</p>
+  return (
+    <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+      {fields.map((field) => (
+        <div key={field.id} className="flex flex-col gap-1">
+          <dt className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-gray-400">
+            {field.name}
+            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500">
+              {typeLabel(field.type)}
+            </span>
+          </dt>
+          <dd>
+            <FieldValue type={field.type} value={attributes?.[field.name]} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 export function ItemsScreen({ domainId, domainName }: Props) {
   const { data: items, isLoading, isError, error } = useQuery({
     queryKey: ['items', domainId],
     queryFn: () => getItems(domainId),
   })
+  const { data: schema } = useQuery({
+    queryKey: ['schema', domainId],
+    queryFn: () => getSchema(domainId),
+  })
+  const fields = useMemo(
+    () => [...(schema?.fields ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [schema],
+  )
+
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('date')
+  const [expandedId, setExpandedId] = useState<number | null>(null)
 
   const rows = useMemo(() => {
     const all = items ?? []
@@ -112,18 +170,40 @@ export function ItemsScreen({ domainId, domainName }: Props) {
                 {items && items.length > 0 ? 'No titles match your search.' : 'No items yet.'}
               </td></tr>
             )}
-            {rows.map((item, i) => (
-              <tr key={item.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
-                <td className="px-4 py-2.5 text-gray-400">{i + 1}</td>
-                <td className="px-4 py-2.5 font-medium">{item.name}</td>
-                <td className="px-4 py-2.5">
-                  {item.rating ? <RatingChip value={item.rating.value} /> : <span className="text-gray-300">—</span>}
-                </td>
-                <td className="px-4 py-2.5 text-right text-gray-500">
-                  {item.rating ? formatRatedAt(item.rating.ratedAt) : '—'}
-                </td>
-              </tr>
-            ))}
+            {rows.map((item, i) => {
+              const expanded = expandedId === item.id
+              return (
+                <Fragment key={item.id}>
+                  <tr
+                    onClick={() => setExpandedId(expanded ? null : item.id)}
+                    className={`cursor-pointer border-b border-gray-100 hover:bg-gray-50 ${expanded ? 'bg-gray-50' : ''}`}
+                  >
+                    <td className="px-4 py-2.5 text-gray-400">{i + 1}</td>
+                    <td className="px-4 py-2.5 font-medium">
+                      <span className="mr-2 inline-block text-gray-400">{expanded ? '▾' : '▸'}</span>
+                      {item.name}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {item.rating ? <RatingChip value={item.rating.value} /> : <span className="text-gray-300">—</span>}
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-gray-500">
+                      {item.rating ? formatRatedAt(item.rating.ratedAt) : '—'}
+                    </td>
+                  </tr>
+                  {expanded && (
+                    <tr className="border-b border-gray-100 bg-gray-50/60">
+                      <td colSpan={4} className="px-6 py-4">
+                        {schema ? (
+                          <DetailCard fields={fields} attributes={item.attributes} />
+                        ) : (
+                          <p className="text-sm text-gray-400">Loading details…</p>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              )
+            })}
           </tbody>
         </table>
       </div>
