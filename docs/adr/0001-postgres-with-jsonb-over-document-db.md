@@ -25,4 +25,4 @@ The flexible part of the system is a single column (an item's attributes), not t
 
 ## Consequences
 
-Type and constraint enforcement on the attributes column is the application's responsibility (validated against the `fields` rows on write), not the database's. Vector similarity search (`pgvector`) remains available later for large-catalog candidate retrieval if needed.
+Type and constraint enforcement on the attributes column is the application's responsibility (validated against the `fields` rows on write), not the database's.
